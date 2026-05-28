@@ -90,6 +90,7 @@ import CanvasView from './CanvasView.vue';
 import UnifiedVideoUploader from './UnifiedVideoUploader.vue';
 import { AnimationController } from '../services/animationService';
 import { getMaxTime } from '../services/splineService';
+import { parseSplineCSV, parseDataPointsCSV, detectCSVType } from '../utils/csvParser';
 
 // Refs
 const leftViewRef = ref(null);
@@ -313,8 +314,60 @@ watch(currentTime, (newTime) => {
   }
 });
 
+// Función auxiliar para cargar archivos CSV desde URLs
+async function loadCSVFromUrl(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Error HTTP: ${response.status}`);
+    }
+    return await response.text();
+  } catch (error) {
+    console.error(`Error cargando CSV desde ${url}:`, error);
+    return null;
+  }
+}
+
+// Función para cargar automáticamente los datos por defecto
+async function loadDefaultData() {
+  try {
+    // Cargar video
+    const videoUrl = new URL('../assets/videoplayback.mp4', import.meta.url).href;
+    onVideoLoaded(videoUrl);
+
+    // Cargar dataSet.csv para la vista izquierda
+    const dataSetUrl = new URL('../assets/dataSet.csv', import.meta.url).href;
+    const dataSetContent = await loadCSVFromUrl(dataSetUrl);
+    if (dataSetContent) {
+      const dataPoints = parseDataPointsCSV(dataSetContent);
+      if (dataPoints.length > 0) {
+        addPoint({
+          name: 'dataSet',
+          dataPoints: dataPoints
+        }, 'left');
+      }
+    }
+
+    // Cargar splines_coeficientes.csv para la vista derecha
+    const splinesUrl = new URL('../assets/splines_coeficientes.csv', import.meta.url).href;
+    const splinesContent = await loadCSVFromUrl(splinesUrl);
+    if (splinesContent) {
+      const splines = parseSplineCSV(splinesContent);
+      if (splines.length > 0) {
+        addPoint({
+          name: 'splines',
+          splines: splines
+        }, 'right');
+      }
+    }
+  } catch (error) {
+    console.error('Error cargando datos por defecto:', error);
+  }
+}
+
 onMounted(() => {
   initializeAnimation();
+  loadDefaultData();
 });
 </script>
 
